@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import ipaddress
-import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -21,7 +20,7 @@ class Settings(BaseSettings):
     allow_non_loopback_bind: bool = False
 
     repo_root: Path = REPO_ROOT
-    data_dir: Path = Path(r"E:\LocalPilot\data") if sys.platform == "win32" else Path.home() / ".localpilot"
+    data_dir: Path = REPO_ROOT / ".localpilot" / "data"
     runbooks_dir: Path | None = None
     web_dist: Path | None = None
     pricing_file: Path | None = None
@@ -31,8 +30,10 @@ class Settings(BaseSettings):
     litellm_url: str | None = None
     agent_server_url: str | None = None
     small_model: str = "qwen2.5:0.5b"
+    prompt_refinement_model: str = "qwen2.5:1.5b"
     summary_cache_seconds: int = Field(600, ge=0)
 
+    opencode_command: list[str] | None = None
     droid_executable: str | None = None
     droid_default_model: str = "claude-haiku-4-5-20251001"
     # Local Ollama models offered to Droid through a LocalPilot-owned --settings file (the user's

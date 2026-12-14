@@ -17,7 +17,7 @@ BASE = "http://127.0.0.1:8765"
 OUT = ROOT / ".screens"
 PAGES = [
     ("overview", "Overview"), ("projects", "Projects"), ("agents", "Agents"),
-    ("tasks", "Tasks"), ("prompts", "Prompt Studio"), ("decisions", "Decisions"),
+    ("decisions", "Decisions"),
     ("knowledge", "Knowledge"), ("history", "History"), ("models", "Models"),
     ("infrastructure", "Infrastructure"), ("costs", "Costs"), ("settings", "Settings"),
     ("agents/performance", "Agents"), ("agents/permissions", "Agents"),

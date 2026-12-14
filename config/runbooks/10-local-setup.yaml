@@ -18,10 +18,10 @@ steps:
   - id: models-location
     title: Check where models are stored
     explain: >-
-      Models should live on E: (OLLAMA_MODELS=E:\LocalPilot\ollama\models) because C: has little free space.
+      Models should live on E: (OLLAMA_MODELS=E:\Loc_loud_Pilot_Errors\.localpilot\ollama\models) because C: has little free space.
       To change it, set the user environment variable OLLAMA_MODELS and restart the Ollama app.
     command: "[Environment]::GetEnvironmentVariable('OLLAMA_MODELS','User')"
-    expected: E:\LocalPilot\ollama\models
+    expected: E:\Loc_loud_Pilot_Errors\.localpilot\ollama\models
   - id: pull-helper-model
     title: Pull the helper model
     explain: >-

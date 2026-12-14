@@ -125,4 +125,4 @@ def test_models_endpoint_offline_ollama_and_droid_usage(agent_client):  # noqa: 
     assert data["local"]["reachable"] is False and data["remote"]["reason"]
     haiku = next(m for m in data["droid"]["models"] if m["id"] == "claude-haiku-4-5-20251001")
     assert haiku["default"] and haiku["calls"] == 1 and haiku["credits"] == 7
-    assert {r["task"] for r in data["routing"]} == {"Usage summaries", "Droid tasks"}
+    assert {r["task"] for r in data["routing"]} == {"Usage summaries", "Droid tasks", "Prompt refinement"}

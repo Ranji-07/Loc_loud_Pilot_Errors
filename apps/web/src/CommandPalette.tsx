@@ -11,9 +11,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [active, setActive] = useState(0);
 
   const cmds: Cmd[] = useMemo(() => [
-    ...ALL_ITEMS.map((i) => ({ id: `go-${i.id}`, label: `Go to ${i.label}`, hint: i.available ? "Page" : "Page, not available yet",
+    ...ALL_ITEMS.filter((i) => !i.hidden).map((i) => ({ id: `go-${i.id}`, label: `Go to ${i.label}`, hint: i.available ? "Page" : "Page, not available yet",
                                keywords: i.keywords, run: () => go(i.id) })),
-    { id: "new-task", label: "New Droid task", hint: "Action", keywords: "agent run", run: () => go("agents") },
     { id: "pending", label: "Review pending approvals", hint: "Action", run: () => go("decisions/approvals") },
     { id: "theme-dark", label: "Theme: dark", hint: "Appearance", run: () => setThemeChoice("dark") },
     { id: "theme-light", label: "Theme: light", hint: "Appearance", run: () => setThemeChoice("light") },

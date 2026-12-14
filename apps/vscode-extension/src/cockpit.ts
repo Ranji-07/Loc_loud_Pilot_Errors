@@ -49,7 +49,8 @@ class Chat implements vscode.WebviewViewProvider {
       <p id="tool"></p></section>
       <label for="prompt">Message</label><textarea id="prompt" rows="6" placeholder="Describe the task. Every file change or command needs approval."></textarea>
       <div class="actions"><button id="run" type="button">Run</button><button id="draft" type="button">Save task</button>
-      <button id="stop" type="button" disabled>Stop</button></div>
+      <button id="stop" type="button" disabled>Stop</button>
+      <button id="refine" type="button" title="Suggest 3 clearer versions with the local model">Refine</button></div>
       <details><summary>Prompts and context</summary><div class="actions">
       <button id="attach" type="button">Attach files</button><button id="prompts" type="button">Use saved prompt</button>
       <button id="savePrompt" type="button">Save prompt</button><button id="register" type="button">Register project</button></div></details>
@@ -63,7 +64,7 @@ class Chat implements vscode.WebviewViewProvider {
 }
 
 export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (hash: string) => Promise<void>) {
-  const tasksTree = new Nodes(), agentsTree = new Nodes(), contextTree = new Nodes();
+  const tasksTree = new Nodes(), agentsTree = new Nodes(), contextTree = new Nodes(), teamTree = new Nodes();
   tasksTree.set([node("Loading tasks…")]);
   agentsTree.set([node("Loading agents…")]);
   contextTree.set([node("Choose a project")]);
@@ -131,6 +132,22 @@ export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (ha
       items[1].checkboxState = includeArchitecture ? vscode.TreeItemCheckboxState.Checked : vscode.TreeItemCheckboxState.Unchecked;
     }
     contextTree.set(items);
+    teamTree.set(project ? [
+      ...["lead", "developer", "tester", "researcher"].map(role => {
+        const report = context.find(c => c.kind === "note" && c.title === "report:" + role);
+        const first = report?.content.split("\n").find(l => l.trim()) || "";
+        const item = node(role[0].toUpperCase() + role.slice(1), report ? first.slice(0, 80) : "no report yet",
+          report ? "localpilot.inspectContext" : "", report, "teamRole");
+        item.iconPath = new vscode.ThemeIcon(report ? "comment" : "circle-outline");
+        if (report) item.tooltip = report.content;
+        return item;
+      }),
+      ...context.filter(c => c.kind === "decision").slice(0, 5).map(c => {
+        const item = node(c.title, "decision", "localpilot.inspectContext", c, "contextItem");
+        item.iconPath = new vscode.ThemeIcon("law"); item.tooltip = c.content;
+        return item;
+      })
+    ] : [node("No registered project", "", "localpilot.registerProject")]);
     sendState();
   }
   async function selectProject(id?: string) {
@@ -190,7 +207,7 @@ export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (ha
         chat.send({ type: "connected" });
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
-        for (const tree of [tasksTree, agentsTree, contextTree])
+        for (const tree of [tasksTree, agentsTree, contextTree, teamTree])
           tree.set([node("Backend unavailable, refresh to retry", message, "localpilot.refreshCockpit")]);
         chat.send({ type: "error", text: message });
         loaded = false;
@@ -340,6 +357,48 @@ export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (ha
       include_instructions: includeInstructions, include_architecture: includeArchitecture });
     await startTask(selected);
   }
+  async function choose<T>(provided: T | undefined, records: () => Promise<T[]>,
+                           label: (value: T) => string, placeHolder: string, empty: string) {
+    if (provided) return provided;
+    const items = await records();
+    if (!items.length) { await vscode.window.showInformationMessage(empty); return; }
+    return (await vscode.window.showQuickPick(items.map(value => ({ label: label(value), value })), { placeHolder }))?.value;
+  }
+  const chooseTask = (t?: Task, allowed: (t: Task) => boolean = () => true) => choose(t,
+    async () => project ? (await client.workspace.tasks(project.id)).filter(allowed) : [],
+    t => `${t.objective.slice(0, 100)} (${t.status.replace("_", " ")})`,
+    "Choose a task", project ? "No matching tasks for this project." : "Select a registered project first.");
+  const chooseAgent = (p?: AgentProfile) => choose(p, () => client.workspace.profiles(), p => p.name,
+    "Choose an agent profile", "No agent profiles available.");
+  const chooseContext = (item?: ContextItem) => choose(item,
+    () => project ? client.workspace.context(project.id) : Promise.resolve([]),
+    item => `${item.title} (${item.kind})`, "Choose a context item",
+    project ? "No context items for this project." : "Select a registered project first.");
+  async function refinePrompt(text?: unknown) {
+    let idea = typeof text === "string" ? text : "";
+    const editor = vscode.window.activeTextEditor;
+    if (!idea.trim() && editor && !editor.selection.isEmpty) idea = editor.document.getText(editor.selection);
+    if (!idea.trim()) idea = (await vscode.window.showInputBox({ prompt: "Describe your task in your own words", placeHolder: "Rough wording is fine" })) || "";
+    idea = idea.trim();
+    if (!idea) return undefined;
+    if (idea.length > 2000) { vscode.window.showWarningMessage("Local refinement accepts up to 2,000 characters. Shorten the idea first."); return undefined; }
+    const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Refining locally. Your original stays unchanged." },
+      () => client.api.refinePrompt(idea));
+    const labels = { grammar: "Grammar correction", clear: "Clear English", structured: "Structured task" };
+    const pick = await vscode.window.showQuickPick([
+      ...result.suggestions.map(s => ({ label: labels[s.kind], detail: s.text, text: s.text })),
+      { label: "Keep my original", detail: idea, text: idea }],
+      { title: "Choose a prompt. Check that meaning and constraints are unchanged.", matchOnDetail: true,
+        placeHolder: `${result.model} · local · ${result.usage.duration_ms} ms · no Factory credits` });
+    if (!pick) return undefined;
+    await vscode.env.clipboard.writeText(pick.text);
+    if (vscode.workspace.getConfiguration("localpilot").get<boolean>("showLegacyViews", false)) {
+      chat.send({ type: "prefill", text: pick.text });
+      await vscode.commands.executeCommand("localpilot.chat.focus");
+    } else void vscode.window.showInformationMessage("Prompt copied. Paste it into your agent chat.");
+    return pick.text;
+  }
+
   async function receive(message: any) {
     try {
       switch (message?.type) {
@@ -358,6 +417,7 @@ export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (ha
         case "savePrompt": await savePrompt(String(message.prompt || "")); break;
         case "register": await registerProject(); break;
         case "details": if (selected?.run_id) await openDashboard(`#/agents/runs/${selected.run_id}`); break;
+        case "refine": await refinePrompt(String(message.prompt || "")); break;
         case "refresh": await refresh(); break;
         case "more": await moreTasks(); break;
       }
@@ -366,13 +426,21 @@ export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (ha
   }
 
   reg("localpilot.askDroid", () => vscode.commands.executeCommand("localpilot.chat.focus"));
+  reg("localpilot.refinePrompt", refinePrompt);
   reg("localpilot.refreshCockpit", refresh);
   reg("localpilot.registerProject", registerProject);
   reg("localpilot.attachFiles", attach);
-  reg("localpilot.openTask", async (t: Task) => { await vscode.commands.executeCommand("localpilot.chat.focus"); await follow(await client.workspace.task(t.id)); });
-  reg("localpilot.startTask", (t: Task) => startTask(t));
-  reg("localpilot.cancelTask", async (t: Task) => { await client.workspace.cancel(t.id); await refresh(); });
-  reg("localpilot.assignTask", async (t: Task) => {
+  reg("localpilot.openTask", async (t?: Task) => {
+    t = await chooseTask(t); if (!t) return;
+    await vscode.commands.executeCommand("localpilot.chat.focus"); await follow(await client.workspace.task(t.id));
+  });
+  reg("localpilot.startTask", async (t?: Task) => { t = await chooseTask(t, t => !ACTIVE.includes(t.status)); if (t) await startTask(t); });
+  reg("localpilot.cancelTask", async (t?: Task) => {
+    t = await chooseTask(t, t => t.status === "draft" || ACTIVE.includes(t.status)); if (!t) return;
+    await client.workspace.cancel(t.id); await refresh();
+  });
+  reg("localpilot.assignTask", async (t?: Task) => {
+    t = await chooseTask(t, t => !ACTIVE.includes(t.status)); if (!t) return;
     const pick = await vscode.window.showQuickPick(profiles.filter(p => p.enabled).map(p => ({ label: p.name, description: p.role, profile: p })),
       { placeHolder: "Assign task (does not start it)" });
     if (!pick) return;
@@ -388,15 +456,27 @@ export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (ha
     const profile = await client.workspace.saveProfile({ name, role: "Coding", instructions: "", model: null, enabled: true });
     await refresh(); await editor({ profile });
   });
-  reg("localpilot.editAgent", (profile: AgentProfile) => editor({ profile }));
-  reg("localpilot.toggleAgent", async (profile: AgentProfile) => { await client.workspace.saveProfile({ ...profile, enabled: !profile.enabled }); await refresh(); });
-  reg("localpilot.editInstructions", (kind: "instructions" | "architecture") => project && editor({ project, kind }));
-  reg("localpilot.inspectContext", async (item: ContextItem) => {
+  reg("localpilot.editAgent", async (profile?: AgentProfile) => { profile = await chooseAgent(profile); if (profile) await editor({ profile }); });
+  reg("localpilot.toggleAgent", async (profile?: AgentProfile) => {
+    profile = await chooseAgent(profile); if (!profile) return;
+    await client.workspace.saveProfile({ ...profile, enabled: !profile.enabled }); await refresh();
+  });
+  reg("localpilot.editInstructions", async (kind?: "instructions" | "architecture") => {
+    if (!project) { await vscode.window.showInformationMessage("Select a registered project first."); return; }
+    if (!kind) kind = (await vscode.window.showQuickPick([
+      { label: "Project instructions", value: "instructions" as const },
+      { label: "Architecture summary", value: "architecture" as const },
+    ], { placeHolder: "Choose project context to edit" }))?.value;
+    if (kind) await editor({ project, kind });
+  });
+  reg("localpilot.inspectContext", async (item?: ContextItem) => {
+    item = await chooseContext(item); if (!item || !project) return;
     if (item.kind === "file") {
       await vscode.window.showTextDocument(vscode.Uri.joinPath(vscode.Uri.file(project!.root), item.path!));
     } else await editor({ project, kind: item.kind, title: item.title, item });
   });
-  reg("localpilot.refreshContext", async (item: ContextItem) => {
+  reg("localpilot.refreshContext", async (item?: ContextItem) => {
+    item = await chooseContext(item); if (!item) return;
     if (project) { await client.workspace.saveContext(project.id, item); await refresh(); }
   });
   reg("localpilot.addMemory", async () => {
@@ -425,7 +505,8 @@ export function registerCockpit(ctx: vscode.ExtensionContext, openDashboard: (ha
     }
     persistContext(); renderTrees();
   }));
-  ctx.subscriptions.push(status, tasksTree, agentsTree, contextTree, contextView,
+  ctx.subscriptions.push(status, tasksTree, agentsTree, contextTree, teamTree, contextView,
+    vscode.window.registerTreeDataProvider("localpilot.team", teamTree),
     vscode.window.registerTreeDataProvider("localpilot.tasks", tasksTree),
     vscode.window.registerTreeDataProvider("localpilot.agents", agentsTree),
     vscode.window.registerWebviewViewProvider("localpilot.chat", chat, { webviewOptions: { retainContextWhenHidden: true } }),

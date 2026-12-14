@@ -4,16 +4,27 @@ import { Preview } from "./preview";
 
 const ACTIVE = ["starting", "running", "waiting_approval"];
 
-class ApprovalTree implements vscode.TreeDataProvider<Approval> {
+class ApprovalTree implements vscode.TreeDataProvider<Approval | vscode.TreeItem> {
   private emitter = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.emitter.event;
   items: Approval[] = [];
+  private message = "Checking approvals…";
+  private error?: string;
 
   set(a: Approval[]) {
     this.items = a;
+    this.message = "No pending approvals";
+    this.error = undefined;
     this.emitter.fire();
   }
-  getTreeItem(a: Approval): vscode.TreeItem {
+  unavailable(error: string) {
+    this.items = [];
+    this.message = "Approvals unavailable, refresh to retry";
+    this.error = error;
+    this.emitter.fire();
+  }
+  getTreeItem(a: Approval | vscode.TreeItem): vscode.TreeItem {
+    if (a instanceof vscode.TreeItem) return a;
     const item = new vscode.TreeItem(a.title);
     item.description = `${a.risk} risk`;
     item.tooltip = describe(a);
@@ -21,9 +32,15 @@ class ApprovalTree implements vscode.TreeDataProvider<Approval> {
     item.command = { command: "localpilot.reviewApproval", title: "Review", arguments: [a] };
     return item;
   }
-  getChildren(): Approval[] {
-    return this.items;
+  getChildren(): (Approval | vscode.TreeItem)[] {
+    if (this.items.length) return this.items;
+    const item = new vscode.TreeItem(this.message);
+    item.tooltip = this.error;
+    item.iconPath = new vscode.ThemeIcon(this.error ? "debug-disconnect" : "info");
+    item.command = { command: "localpilot.refreshApprovals", title: "Refresh approvals" };
+    return [item];
   }
+  dispose() { this.emitter.dispose(); }
 }
 
 function describe(a: Approval): string {
@@ -37,6 +54,8 @@ export function registerDroid(ctx: vscode.ExtensionContext, api: ApiFn, openDash
   const out = vscode.window.createOutputChannel("LocalPilot Droid");
   const notified = new Set<string>();
   const preview = new Preview();
+  let polling: Promise<void> | undefined;
+  const report = (e: unknown) => vscode.window.showErrorMessage(`LocalPilot: ${e instanceof Error ? e.message : String(e)}`);
 
   const decide = async (a: Approval, decision: "approve" | "deny") => {
     try {
@@ -69,19 +88,32 @@ export function registerDroid(ctx: vscode.ExtensionContext, api: ApiFn, openDash
   };
 
   const poll = async () => {
-    try {
+    if (polling) return polling;
+    polling = (async () => { try {
       const pending = await api<Approval[]>("/approvals?status=pending");
       tree.set(pending);
-      vscode.commands.executeCommand("setContext", "localpilot.pendingApprovals", pending.length);
+      await vscode.commands.executeCommand("setContext", "localpilot.pendingApprovals", pending.length);
+      await vscode.commands.executeCommand("setContext", "localpilot.approvalsAvailable", true);
       for (const a of pending.filter((x) => !notified.has(x.id))) {
         notified.add(a.id);
-        vscode.window.showWarningMessage(`Droid asks: ${a.title} (${a.risk} risk)`, "Review")
-          .then((c) => c ? review(a) : undefined);
+        Promise.resolve(vscode.window.showWarningMessage(`Droid asks: ${a.title} (${a.risk} risk)`, "Review"))
+          .then((c) => c ? review(a) : undefined).catch(report);
       }
       for (const id of notified) if (!pending.some(a => a.id === id)) notified.delete(id);
-    } catch {
-      tree.set([]);
-    }
+    } catch (e) {
+      tree.unavailable(e instanceof Error ? e.message : String(e));
+      await vscode.commands.executeCommand("setContext", "localpilot.pendingApprovals", undefined);
+      await vscode.commands.executeCommand("setContext", "localpilot.approvalsAvailable", false);
+    } })().finally(() => { polling = undefined; });
+    return polling;
+  };
+  const chooseApproval = async (a?: Approval) => {
+    if (a) return a;
+    await poll();
+    if (!tree.items.length) { await vscode.window.showInformationMessage(tree.getTreeItem(tree.getChildren()[0]).label as string); return; }
+    return (await vscode.window.showQuickPick(tree.items.map(value => ({
+      label: value.title, description: `${value.risk} risk`, value,
+    })), { placeHolder: "Choose an approval" }))?.value;
   };
 
   const follow = async (run: AgentRun) => {
@@ -154,12 +186,16 @@ export function registerDroid(ctx: vscode.ExtensionContext, api: ApiFn, openDash
   };
 
   ctx.subscriptions.push(
-    out, preview,
+    out, preview, tree,
     vscode.window.registerTreeDataProvider("localpilot.approvals", tree),
     vscode.commands.registerCommand("localpilot.askDroidAdvanced", () => askDroid()),
-    vscode.commands.registerCommand("localpilot.reviewApproval", (a?: Approval) => (a ? review(a) : tree.items[0] && review(tree.items[0]))),
+    vscode.commands.registerCommand("localpilot.reviewApproval", async (a?: Approval) => {
+      try { a = await chooseApproval(a); if (a) await review(a); } catch (e) { report(e); }
+    }),
     vscode.commands.registerCommand("localpilot.refreshApprovals", poll),
-    vscode.commands.registerCommand("localpilot.previewApproval", (a?: Approval) => a ? preview.diff(a) : tree.items[0] && preview.diff(tree.items[0])),
+    vscode.commands.registerCommand("localpilot.previewApproval", async (a?: Approval) => {
+      try { a = await chooseApproval(a); if (a) await preview.diff(a); } catch (e) { report(e); }
+    }),
     vscode.commands.registerCommand("localpilot.rollback", async () => {
       const runs = await client.agents.runs();
       const run = await vscode.window.showQuickPick(runs.map(r => ({ label: r.title, description: r.status, id: r.id })),

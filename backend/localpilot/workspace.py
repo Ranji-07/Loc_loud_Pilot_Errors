@@ -300,7 +300,8 @@ class Workspace:
         snapshot["preview_hash"] = digest(json.dumps(snapshot, sort_keys=True))
         return snapshot
 
-    async def enqueue(self, id: str, revision: int, allow_cloud: bool, preview_hash: str, actor: str):
+    async def enqueue(self, id: str, revision: int, allow_cloud: bool, preview_hash: str, actor: str,
+                      max_prompt_tokens_estimate: int | None = None):
         async with self.lock:
             with self.db.session() as s:
                 t = require(s, Task, id)
@@ -309,6 +310,10 @@ class Workspace:
             snapshot = await self.prepare(id)
             if snapshot["preview_hash"] != preview_hash:
                 raise AgentError("Model or context changed after preview; review it again before starting", 409)
+            if max_prompt_tokens_estimate is not None:
+                if snapshot["estimated_prompt_tokens"] > max_prompt_tokens_estimate:
+                    raise AgentError("Prepared prompt exceeds your estimated-token limit; reduce the prompt or selected context", 409)
+                snapshot["max_prompt_tokens_estimate"] = max_prompt_tokens_estimate
             if snapshot["location"] != "local" and not allow_cloud:
                 raise AgentError("Cloud inference needs explicit consent before starting", 403)
             with self.db.session() as s:

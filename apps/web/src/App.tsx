@@ -4,25 +4,16 @@ import { agents, api, type Health } from "./api";
 import { CommandPalette } from "./CommandPalette";
 import { NAV, parseHash } from "./nav";
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from "./theme";
-import { LoadingState, Unavailable } from "./ui";
+import { LoadingState } from "./ui";
 const Overview = lazy(() => import("./pages/Overview"));
 const Agent = lazy(() => import("./pages/Agent"));
+const TeamChat = lazy(() => import("./pages/TeamChat"));
 const Decisions = lazy(() => import("./pages/Decisions"));
 const Audit = lazy(() => import("./pages/Audit"));
 const Infrastructure = lazy(() => import("./pages/Infrastructure"));
 const Costs = lazy(() => import("./pages/Costs"));
-const PromptStudio = lazy(() => import("./pages/PromptStudio"));
 const Models = lazy(() => import("./pages/Models"));
 const Settings = lazy(() => import("./pages/Settings"));
-
-const UNAVAILABLE: Record<string, { title: string; description: string; needs: string[]; phase: string }> = {
-  projects: { title: "Projects", description: "Register repositories and keep their instructions, architecture and tasks together.",
-              needs: ["Project registration and storage", "Repository import (Git)"], phase: "Phase 2" },
-  tasks: { title: "Tasks", description: "Objectives, plans, progress and results for agent work.",
-           needs: ["Task model and API (agent runs are on the Agents page today)"], phase: "Phase 2" },
-  knowledge: { title: "Knowledge", description: "Architecture, decisions, documentation and codebase summaries with source hashes.",
-               needs: ["Project memory with commit references", "Context engine"], phase: "Phase 2" },
-};
 
 function ThemeSwitch() {
   const [choice, setChoice] = useState<ThemeChoice>(getThemeChoice);
@@ -76,7 +67,7 @@ function Sidebar({ page, pending, health, onSearch, onNavigate }: {
                     className="flex w-full items-center px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted hover:text-text">
               {g.label}<ChevronDown aria-hidden className={`ml-auto h-3.5 w-3.5 ${collapsed[g.id] ? "-rotate-90" : ""}`} />
             </button>
-            {!collapsed[g.id] && g.items.map((i) => (
+            {!collapsed[g.id] && g.items.filter((i) => !i.hidden).map((i) => (
               <a key={i.id} href={`#/${i.id}`} onClick={onNavigate} aria-current={page === i.id ? "page" : undefined}
                  className={`flex items-center gap-2 rounded-ui px-2 py-1.5 text-sm ${page === i.id ? "bg-surface-2 font-medium text-text" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
                 <i.icon aria-hidden className={`h-4 w-4 ${page === i.id ? "text-accent" : ""}`} />
@@ -150,15 +141,14 @@ export default function App() {
         <main id="main" tabIndex={-1} className="mx-auto max-w-6xl p-4 outline-none lg:p-6">
           <Suspense fallback={<LoadingState />}>
           {page === "overview" && <Overview />}
+          {page === "team" && <TeamChat />}
           {page === "agents" && <Agent rest={rest} />}
           {page === "decisions" && <Decisions tab={rest[0] === "decisions" ? "decisions" : "approvals"} />}
           {page === "history" && <Audit />}
           {page === "infrastructure" && <Infrastructure rest={rest} />}
           {page === "costs" && <Costs />}
-          {page === "prompts" && <PromptStudio />}
           {page === "models" && <Models />}
           {page === "settings" && <Settings />}
-          {UNAVAILABLE[page] && <Unavailable {...UNAVAILABLE[page]} />}
           </Suspense>
         </main>
       </div>

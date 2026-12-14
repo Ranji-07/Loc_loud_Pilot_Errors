@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 
 class VscodeCdp {
-  async connect(port = 9223) {
+  async connect(port = 9223, requireChat = true) {
     const version = await fetch(`http://127.0.0.1:${port}/json/version`).then(r => r.json());
     this.socket = new WebSocket(version.webSocketDebuggerUrl);
     this.sequence = 0; this.pending = new Map(); this.contexts = [];
@@ -18,10 +18,12 @@ class VscodeCdp {
     const main = targetInfos.find(t => t.type === "page" && t.title.includes("LocalPilot Phase 5 Test"));
     assert.ok(main, "Only connect to the isolated LocalPilot test window");
     const frame = targetInfos.find(t => t.type === "iframe" && t.url.includes("extensionId=localpilot.localpilot"));
-    assert.ok(frame, "Open LocalPilot Chat before running this check");
+    assert.ok(frame || !requireChat, "Open LocalPilot Chat before running this check");
     this.main = (await this.send("Target.attachToTarget", { targetId: main.targetId, flatten: true })).sessionId;
-    this.frame = (await this.send("Target.attachToTarget", { targetId: frame.targetId, flatten: true })).sessionId;
     await this.send("Runtime.enable", {}, this.main);
+    if (!requireChat) return this;
+    if (!frame) return this;
+    this.frame = (await this.send("Target.attachToTarget", { targetId: frame.targetId, flatten: true })).sessionId;
     await this.send("Runtime.enable", {}, this.frame);
     for (const ctx of this.contexts.filter(c => c.session === this.frame && c.auxData?.isDefault)) {
       if (await this.evaluate("!!document.getElementById('prompt')", this.frame, ctx.id)) { this.chatContext = ctx.id; break; }
@@ -64,25 +66,33 @@ class VscodeCdp {
   }
   async command(name) {
     await this.key("P", "KeyP", 10);
-    await this.wait("!!document.querySelector('.quick-input-widget input')", true);
+    await this.wait("!!document.querySelector('.quick-input-widget input')?.offsetParent", true);
+    await this.mainEval("document.querySelector('.quick-input-widget input').focus()");
+    await this.wait("document.activeElement === document.querySelector('.quick-input-widget input')", true);
     await this.key("a", "KeyA", 2);
     await this.send("Input.insertText", { text: `>${name}` }, this.main);
-    await this.wait(`Array.from(document.querySelectorAll('.quick-input-widget .monaco-list-row')).some(r=>r.textContent.includes(${JSON.stringify(name)}))`, true);
+    await this.wait(`document.querySelector('.quick-input-widget input')?.value === ${JSON.stringify(`>${name}`)}`, true);
+    await this.wait(`Array.from(document.querySelectorAll('.quick-input-widget .monaco-list-row.focused')).some(r=>r.offsetHeight && r.textContent.includes(${JSON.stringify(name)}))`, true);
     await this.key("Enter", "Enter");
+    await this.wait("!document.querySelector('.quick-input-widget input')?.offsetParent || !document.querySelector('.quick-input-widget input').value.startsWith('>')", true);
   }
-  async choose(text) {
+  async choose(text, nextPicker = false) {
     await this.wait(`Array.from(document.querySelectorAll('.quick-input-widget .monaco-list-row')).some(r=>r.textContent.includes(${JSON.stringify(text)}))`, true);
+    await this.mainEval("document.querySelector('.quick-input-widget input').focus()");
     await this.key("a", "KeyA", 2);
     await this.send("Input.insertText", { text }, this.main);
     await this.wait(`document.querySelector('.quick-input-widget input').value === ${JSON.stringify(text)} &&
-      Array.from(document.querySelectorAll('.quick-input-widget .monaco-list-row')).some(r=>r.offsetHeight && r.textContent.includes(${JSON.stringify(text)}))`, true);
+      Array.from(document.querySelectorAll('.quick-input-widget .monaco-list-row.focused')).some(r=>r.offsetHeight && r.textContent.includes(${JSON.stringify(text)}))`, true);
     await this.key("Enter", "Enter");
+    await this.wait(nextPicker
+      ? `!!document.querySelector('.quick-input-widget input')?.offsetParent && document.querySelector('.quick-input-widget input').value !== ${JSON.stringify(text)}`
+      : "!document.querySelector('.quick-input-widget input')?.offsetParent", true);
   }
   async confirm(text) {
     await this.wait(`Array.from(document.querySelectorAll('.monaco-dialog-box .monaco-button')).some(b=>b.textContent === ${JSON.stringify(text)})`, true);
     await this.mainEval(`Array.from(document.querySelectorAll('.monaco-dialog-box .monaco-button')).find(b=>b.textContent === ${JSON.stringify(text)}).click()`);
   }
-  close() { this.socket.close(); }
+  close() { this.socket?.close(); }
 }
 
 module.exports = { VscodeCdp };

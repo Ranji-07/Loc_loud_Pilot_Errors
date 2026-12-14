@@ -3,7 +3,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $script:Region   = if ($env:LOCALPILOT_AWS_REGION) { $env:LOCALPILOT_AWS_REGION } else { 'eu-north-1' }
-$script:DataDir  = if ($env:LOCALPILOT_DATA_DIR) { $env:LOCALPILOT_DATA_DIR } else { 'E:\LocalPilot\data' }
+$script:DataDir  = if ($env:LOCALPILOT_DATA_DIR) { $env:LOCALPILOT_DATA_DIR } else { (Join-Path (Split-Path $PSScriptRoot -Parent | Split-Path -Parent) '.localpilot\data') }
 $script:StateFile = Join-Path $script:DataDir 'aws\target.json'
 $script:KeyName  = 'localpilot-trial'
 $script:KeyPath  = Join-Path $HOME ".ssh\localpilot-trial-$($script:Region).pem"

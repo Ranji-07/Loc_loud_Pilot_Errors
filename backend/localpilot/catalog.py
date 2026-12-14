@@ -88,6 +88,8 @@ async def catalog(settings: Settings, db: Database, droid_models) -> dict[str, A
         roles = []
         if _bare(name) == _bare(settings.small_model):
             roles.append("Usage summaries (LOCALPILOT_SMALL_MODEL)")
+        if _bare(name) == _bare(settings.prompt_refinement_model):
+            roles.append("Prompt refinement (LOCALPILOT_PROMPT_REFINEMENT_MODEL)")
         if _bare(name) in local_offers:
             roles.append(f"Offered to Droid as \"{local_offers[_bare(name)]}\"")
         return roles
@@ -111,6 +113,8 @@ async def catalog(settings: Settings, db: Database, droid_models) -> dict[str, A
         droid_block = {"available": True, "default": settings.droid_default_model, "models": models}
 
     routing = [
+        {"task": "Prompt refinement", "route": [f"Local model {settings.prompt_refinement_model}", "User reviews the suggestion"],
+         "note": "Explicit request only. No coding tools or cloud fallback; invalid variables/numbers are rejected."},
         {"task": "Usage summaries", "route": ["Cache (same facts within "
                                               f"{settings.summary_cache_seconds} s)", "Rule-based text",
                                               f"Small local model {settings.small_model} rewords it"],
@@ -143,9 +147,11 @@ GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("remote_ollama_url", "Remote Ollama reached through the SSH tunnel."),
         ("litellm_url", "Optional LiteLLM gateway."),
         ("small_model", "Small local model that rewords usage summaries."),
+        ("prompt_refinement_model", "Local-only model that suggests prompt rewrites; it has no coding tools."),
         ("summary_cache_seconds", "How long an identical summary is reused instead of calling the model again."),
     ]),
     ("Agents", [
+        ("opencode_command", "Command that starts OpenCode for the Team chat page (a list, for example [\"path\\\\opencode.exe\"]). Empty means it is found on PATH."),
         ("droid_executable", "Path to the Droid CLI. Empty means it is found on PATH."),
         ("droid_default_model", "Model preselected for new Droid tasks."),
         ("droid_local_models", "Local Ollama models offered to Droid."),

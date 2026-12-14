@@ -1,3 +1,5 @@
+.localpilot/
+.screens/
 node_modules/
 dist/
 out/

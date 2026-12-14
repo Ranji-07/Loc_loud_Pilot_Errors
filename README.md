@@ -1,11 +1,10 @@
 # LocalPilot
 
-A self-hosted AI engineering platform: a local FastAPI control plane, a web dashboard, and a thin VS Code
-extension. Models run on this laptop (Ollama) or on a remote GPU machine (AWS or a workstation), reached
-over an SSH tunnel. Every command runs only after you approve it.
+A self-hosted workspace for existing coding agents. Web Team Chat keeps four role views over one
+OpenCode conversation. Review each prompt before sending it, refine it locally with Ollama if useful,
+and choose a model for each role.
 
-Status: **Phase 1** (foundation: backend, guided setup, usage checks, dashboard, VS Code extension, AWS trial kit).
-See [docs/phase-1/PHASE_1_STATUS.md](docs/phase-1/PHASE_1_STATUS.md) for what is built and tested.
+See [project status and next steps](docs/STATUS.md) and the [static showcase master prompt](docs/SHOWCASE_MASTER_PROMPT.md).
 The **Droid agent** page runs Factory Droid with per-action approval: see [docs/DROID_AGENT.md](docs/DROID_AGENT.md).
 
 ## Quick start (Windows, PowerShell 7)
@@ -28,7 +27,8 @@ Then follow **Setup guide** in the dashboard. Full walkthrough: [docs/GETTING_ST
 | `deploy/ollama/` | `localpilot-coder` Modelfile (qwen2.5-coder 7B with a 24K context for Droid) |
 | `deploy/litellm/` | Optional LiteLLM gateway (local and remote model routes) |
 | `scripts/` | `start-localpilot.ps1`, `check-usage.ps1` |
-| `docs/phase-0/` | Research, scorecard, requirements matrix, licences, remote-compute options |
+| `docs/` | Project status, showcase brief, architecture, and setup guides |
+| `.localpilot/` | Git-ignored runtime: Ollama models, SQLite data, QA output |
 
 ## Development
 

@@ -1,22 +1,16 @@
-import {
-  BookOpen, Bot, Cpu, FolderGit2, History, LayoutDashboard, ListChecks, type LucideIcon, PenLine, Scale, Server,
-  Settings, Wallet,
-} from "lucide-react";
+import { Bot, Cpu, History, LayoutDashboard, type LucideIcon, MessagesSquare, Scale, Server, Settings, Wallet } from "lucide-react";
 
-export type NavItem = { id: string; label: string; icon: LucideIcon; available: boolean; keywords?: string };
+export type NavItem = { id: string; label: string; icon: LucideIcon; available: boolean; keywords?: string; hidden?: boolean };
 export type NavGroup = { id: string; label: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
   { id: "workspace", label: "Workspace", items: [
     { id: "overview", label: "Overview", icon: LayoutDashboard, available: true, keywords: "home dashboard" },
-    { id: "projects", label: "Projects", icon: FolderGit2, available: false },
-    { id: "agents", label: "Agents", icon: Bot, available: true, keywords: "droid run task" },
-    { id: "tasks", label: "Tasks", icon: ListChecks, available: false },
+    { id: "team", label: "Team chat", icon: MessagesSquare, available: true, keywords: "chat opencode roles developer tester" },
+    { id: "agents", label: "Droid runs", icon: Bot, available: true, hidden: true, keywords: "droid run task" },
   ] },
   { id: "intelligence", label: "Intelligence", items: [
-    { id: "prompts", label: "Prompt Studio", icon: PenLine, available: true },
     { id: "decisions", label: "Decisions", icon: Scale, available: true, keywords: "approvals approve deny permission" },
-    { id: "knowledge", label: "Knowledge", icon: BookOpen, available: false },
   ] },
   { id: "operations", label: "Operations", items: [
     { id: "history", label: "History", icon: History, available: true, keywords: "audit log timeline" },

@@ -58,6 +58,22 @@ def test_projects_validate_boundary_and_revisions(workspace_client, tmp_path):
     assert c.get("/api/v1/projects", params={"limit": 101}).status_code == 422
 
 
+def test_prepared_prompt_estimated_token_limit_enforced(workspace_client):
+    c, root = workspace_client
+    p = project(c, root)
+    t = task(c, p, objective="Fix the login form without changing its design.")
+    preview = c.get(f"/api/v1/tasks/{t['id']}/preview").json()
+    payload = {"revision": t["revision"], "approved": True, "allow_cloud": True,
+               "preview_hash": preview["preview_hash"], "max_prompt_tokens_estimate": preview["estimated_prompt_tokens"] - 1}
+    assert c.post(f"/api/v1/tasks/{t['id']}/start", json=payload, headers=HEADERS).status_code == 409
+    assert c.get(f"/api/v1/tasks/{t['id']}").json()["status"] == "draft"
+    assert c.get("/api/v1/agents/runs").json() == []
+    payload["max_prompt_tokens_estimate"] = preview["estimated_prompt_tokens"]
+    result = c.post(f"/api/v1/tasks/{t['id']}/start", json=payload, headers=HEADERS)
+    assert result.status_code == 200, result.text
+    assert result.json()["snapshot"]["max_prompt_tokens_estimate"] == preview["estimated_prompt_tokens"]
+
+
 def test_selected_context_only_and_staleness(workspace_client):
     c, root = workspace_client
     p = project(c, root)

@@ -79,6 +79,7 @@ class QueueBody(BaseModel):
     preview_hash: str = Field(min_length=64, max_length=64)
     approved: bool = False
     allow_cloud: bool = False
+    max_prompt_tokens_estimate: int | None = Field(default=None, ge=1, le=100000)
 
 
 def ws(req):
@@ -187,7 +188,8 @@ async def preview(id: str, req: Request):
 async def start(id: str, body: QueueBody, req: Request):
     if not body.approved:
         raise AgentError("Starting inference requires explicit approval", 403)
-    return await ws(req).enqueue(id, body.revision, body.allow_cloud, body.preview_hash, _actor(req))
+    return await ws(req).enqueue(id, body.revision, body.allow_cloud, body.preview_hash, _actor(req),
+                                 body.max_prompt_tokens_estimate)
 
 
 @router.post("/tasks/{id}/cancel")

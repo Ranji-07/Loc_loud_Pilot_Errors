@@ -1,6 +1,16 @@
 # Screen status
 
-Phase 4 baseline checked 2026-11-24 against the built dashboard and real backend at `127.0.0.1:8765`. Scope approved at stop point B: real APIs only, read-only backend Settings. Stop point C was subsequently approved. Phase 5 is now paused at the user's request, not complete.
+Phase 4 baseline checked 2026-11-24 against the built dashboard and real backend at `127.0.0.1:8765`. Scope approved at stop point B: real APIs only, read-only backend Settings. Stop point C was subsequently approved. Phase 5 resumed as M1 with explicit approval and is not complete.
+
+## Current M1 validation, separate from historical evidence
+
+User resumed only M1-A. **12 live native command checks, 3 actual approval-tree state checks and 6 final extension regression tests pass.** User acceptance is pending. No dashboard phase, regular-profile install or commit/push was performed.
+User subsequently chose review later and requested stopping the isolated tests. Both owned process trees were stopped; ports 8767 and 9223 verified closed. No next phase has started.
+Command-palette task/profile/context pickers and explicit checking/empty/unavailable approval states are implemented. Six new extension regression tests and six shared-client tests pass; dashboard build and extension compile/package pass (0.3.0, 14 files, 26.09 KB). The fresh backend baseline passed 111 tests before the extension-only repairs.
+
+The selected task was verified in the real Chat webview; context/profile editors, both instructions choices, context refresh, task assignment/cancellation and profile toggles passed. The expanded Changes tree showed connected empty, stopped-backend unavailable and restarted-backend recovered states. `.screens/m1a-approvals-{connected,offline,recovered}.png` were inspected. This does not establish full native prompt/attachment/history/a11y coverage. See `docs/M1_A_VERIFICATION.md`.
+
+Dashboard browser attempts reached real strict test-double runs, Retry, Continue and an approval denial on one attempt, but did not complete all ten checks. Other attempts failed on stale debugger sessions, hidden-tab input and native debugger timeouts. Showing the test browser and isolated VS Code window is required before retrying; no fresh full browser/a11y pass is claimed. See `docs/BUILD_STATE.md`.
 
 All 12 navigation pages and six detail sections have screenshots at **1366, 820 and 390 px, dark and light**: 108 combinations in `.screens/step10-*.png`. No page errors or horizontal overflow in the final checks. Prompt Studio's mobile overflow was found and fixed, then retested at all six combinations.
 

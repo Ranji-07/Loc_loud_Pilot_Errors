@@ -35,6 +35,11 @@
           "default": 30,
           "minimum": 5
         },
+        "localpilot.showLegacyViews": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the older Chat, Tasks, Agents and Changes views. LocalPilot now works alongside your existing agents (Droid, OpenCode, Codex) instead of replacing their chat."
+        },
         "localpilot.droidModel": {
           "type": "string",
           "default": "",
@@ -167,6 +172,10 @@
         "icon": "$(save)"
       },
       {
+        "command": "localpilot.refinePrompt",
+        "title": "LocalPilot: Refine Prompt"
+      },
+      {
         "command": "localpilot.reviewSelection",
         "title": "LocalPilot: Review Selected Code"
       },
@@ -187,21 +196,29 @@
     "views": {
       "localpilot": [
         {
+          "id": "localpilot.team",
+          "name": "Team"
+        },
+        {
           "id": "localpilot.chat",
           "name": "Chat",
-          "type": "webview"
+          "type": "webview",
+          "when": "config.localpilot.showLegacyViews"
         },
         {
           "id": "localpilot.tasks",
-          "name": "Tasks"
+          "name": "Tasks",
+          "when": "config.localpilot.showLegacyViews"
         },
         {
           "id": "localpilot.agents",
-          "name": "Agents"
+          "name": "Agents",
+          "when": "config.localpilot.showLegacyViews"
         },
         {
           "id": "localpilot.approvals",
-          "name": "Changes"
+          "name": "Changes",
+          "when": "config.localpilot.showLegacyViews"
         },
         {
           "id": "localpilot.context",
@@ -310,6 +327,11 @@
         "mac": "cmd+alt+l"
       },
       {
+        "command": "localpilot.refinePrompt",
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p"
+      },
+      {
         "command": "localpilot.reviewSelection",
         "key": "ctrl+alt+r",
         "mac": "cmd+alt+r",
@@ -325,6 +347,7 @@
   },
   "scripts": {
     "compile": "tsc -p .",
+    "test": "tsc -p . && node --test tests/*.test.cjs",
     "package": "tsc -p . && vsce package --allow-missing-repository --skip-license --out localpilot-0.3.0.vsix"
   },
   "devDependencies": {

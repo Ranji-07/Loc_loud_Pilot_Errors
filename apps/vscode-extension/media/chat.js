@@ -5,7 +5,7 @@
   const old = vscode.getState();
   $("prompt").value = old?.draft || "";
   function send(type, extra = {}) {
-    if (["run", "draft", "retry", "continue"].includes(type)) { busy = true; buttons(); }
+    if (["run", "draft", "retry", "continue", "refine"].includes(type)) { busy = true; buttons(); }
     vscode.postMessage({ type, prompt: $("prompt").value, ...extra });
   }
   function options(id, rows, current, empty) {
@@ -32,6 +32,7 @@
     $("retry").disabled = busy || !task || active;
     $("continue").disabled = busy || !task?.run?.session_id || active || !$("prompt").value.trim();
     $("details").disabled = !task?.run_id;
+    $("refine").disabled = busy || !$("prompt").value.trim() || $("prompt").value.trim().length > 2000;
     $("savePrompt").disabled = !$("prompt").value.trim() || !state.projectId;
     $("prompts").disabled = !state.projectId;
     $("attach").disabled = !state.projectId;
@@ -60,7 +61,7 @@
     else if (data.type === "connected") $("error").hidden = true;
     else if (data.type === "idle") { busy = false; buttons(); }
   });
-  for (const id of ["run", "draft", "stop", "retry", "continue", "attach", "prompts", "savePrompt", "register", "details", "refresh", "more"])
+  for (const id of ["run", "draft", "refine", "stop", "retry", "continue", "attach", "prompts", "savePrompt", "register", "details", "refresh", "more"])
     $(id).addEventListener("click", () => send(id));
   for (const id of ["project", "agent", "model"]) $(id).addEventListener("change", () => send(id, { id: $(id).value }));
   $("history").addEventListener("change", () => { if ($("history").value) send("task", { id: $("history").value }); });

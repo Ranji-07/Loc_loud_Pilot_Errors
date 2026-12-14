@@ -21,6 +21,8 @@ from .runbooks.engine import RunbookEngine, RunbookError
 from .runbooks.schema import load_runbooks
 from .workspace import Workspace
 from .workspace_routes import router as workspace_router
+from .prompt_refinement import router as prompt_router
+from .team_chat import TeamChat, router as team_router
 
 log = logging.getLogger("localpilot")
 
@@ -42,6 +44,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         droid = DroidManager(settings, db)
         interrupted = droid.recover()
         app.state.settings, app.state.db, app.state.engine, app.state.droid = settings, db, engine, droid
+        app.state.refinement_lock = asyncio.Lock()
+        app.state.team, app.state.team_tasks = TeamChat(settings), set()
         workspace = Workspace(db, lambda: app.state.droid)
         workspace.recover()
         app.state.workspace = workspace
@@ -92,6 +96,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(agents_router)
     app.include_router(workspace_router)
+    app.include_router(prompt_router)
+    app.include_router(team_router)
 
     if settings.web_dist and (settings.web_dist / "index.html").exists():
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")

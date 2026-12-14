@@ -1,6 +1,27 @@
 # Pending work from earlier phases
 
-Last updated: 2026-11-24. **Work paused at your request during Phase 5.** Status codes: **Verified** (specified scope passed checks), **Not started**, **Partial** (some code, gaps listed), **Built, not verified** (code exists, remaining checks listed), **Blocked** (waiting on you or an outside party).
+**User resumed one bounded phase only: M1-A, native command and approval-state verification. Automated checks pass; user verification is pending.** M1 as a whole remains incomplete. No next phase, model setup, install, commit/push or resource action starts automatically. See `docs/M1_A_VERIFICATION.md` and `docs/BUILD_STATE.md`. Historical evidence below remains scoped to its earlier build. Status codes: **Verified** (specified scope passed checks), **Not started**, **Partial** (some code, gaps listed), **Built, not verified** (code exists, remaining checks listed), **Blocked** (waiting on you or an outside party).
+
+## Current M1 checkpoint
+
+### M1-A current result
+
+- User chose **review later; stop the isolated tests**. Cleanup completed; ports 8767 and 9223 verified closed. User acceptance is pending; no further phase or test activity is running.
+- **12 real native command checks passed**, including rendered task selection, profile/context editors, context refresh, both instructions choices, assignment to a different agent, disable/re-enable, cancelled picker, cancelled start confirmation and task cancellation.
+- **3 actual Changes-tree checks passed**: connected empty, backend stopped/unavailable, backend restarted/recovered. Screenshots inspected: `.screens/m1a-approvals-{connected,offline,recovered}.png`.
+- Final extension regression suite: **6 passed**, 0 failed. Three Node harness syntax checks passed. **0 inference runs**.
+- Fixed test-harness focus/Chat readiness, nested-picker readiness and preview-editor assertions. No new application-source fix was needed in this phase.
+- Reports: `.screens/m1a-native-report.json`, `.screens/m1a-approvals-report.json`. User acceptance is not assumed.
+- Next gated phase, only after user review and explicit resumption: **M1-B, the ten dashboard browser regressions**. Remaining native prompt/context/selection/history and light/high-contrast/a11y checks form **M1-C**, separately gated. Neither started.
+
+### Earlier checkpoint, superseded for M1-A
+
+- User subsequently requested updating pending work and stopping **all action**, not only UI checks. Assistant-owned backend and isolated VS Code test processes were already stopped; ports 8766, 8767 and 9223 were verified closed. The normal VS Code and Factory browser were not targeted.
+- Applied command-palette record pickers, safe cancellation/empty feedback and explicit checking/empty/unavailable approval states. Tree-item callers remain supported; palette approvals no longer silently choose the first request.
+- New extension regression suite: **6 passed**. Shared client: **6 passed**. Dashboard build and extension compile/package passed; current 0.3.0 VSIX is **26.09 KB**, 14 files. The backend baseline was freshly checked before these extension-only repairs: **111 passed** in 73.14 seconds, with the existing TestClient warning.
+- Native isolated UI showed registration, task selection, agent-profile JSON and the connected **No pending approvals** state. Screenshot: `.screens/m1-native-editor.png`. This is partial interactive evidence, not a full native suite pass.
+- Dashboard regression attempts failed on hidden-tab focus and stale debugger sessions; the latest reports `Input.insertText: None of these keys reached the page ... ask the user to show the tab`. Native automation also hit a `Runtime.evaluate` timeout. Full ten-check browser and native offline/recovery passes remain blocked on visible test windows.
+- Custom-model setup card staged for review. No free provider configured or smoke-tested, no paid fallback enabled, no commit/push or regular-profile extension install.
 
 Phase 4 (UI) work that depends on an item here shows that screen as "unavailable" until the item is done. No fake data.
 
@@ -78,7 +99,7 @@ Verified before pause:
 
 Remaining before declaring Phase 5 complete:
 1. Exercise native saved prompt/version selection, context attachments/check boxes/editors, agent create/edit/toggle, task assignment/cancellation/older-history and code-selection review.
-2. Fix command-palette entry points that currently assume a tree-item argument. Show an honest offline approval state rather than an empty pending list. The proposed patch for these was interrupted and was **not applied**.
+2. Command-palette and honest offline-state repairs passed M1-A's 12 real native command checks, 3 actual tree-state checks and 6 regression tests. User verification is pending; full native workflow/a11y coverage remains separately deferred.
 3. Broaden native dark/light/high-contrast, keyboard, accessibility and error/recovery checks. Initial dark screenshots were inspected; a full native light/accessibility pass is pending.
 4. Rerun the existing ten dashboard browser regressions after the shared-client/approval changes. Phase 4 screenshots, axe and Lighthouse evidence remain historical, not a new Phase 5 full pass.
 5. Update React unavailable explanations and connect the new project/task/context/prompt/profile backends when that dashboard scope resumes.

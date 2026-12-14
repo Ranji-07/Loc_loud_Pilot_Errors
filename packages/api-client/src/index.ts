@@ -64,6 +64,7 @@ export function createClient(options: Options = {}) {
     return healthCache.p;
   }
 const api = {
+  refinePrompt: (text: string) => req<T.PromptRefinement>("POST", "/prompts/refine", { text }),
   health: sharedHealth,
   runbooks: () => req<T.RunbookSummary[]>("GET", "/runbooks"),
   runbook: (id: string) => req<{ runs: T.Run[] }>("GET", `/runbooks/${id}`),
@@ -133,9 +134,21 @@ const agents = {
     createTask: (body: T.TaskInput) => req<T.Task>("POST", "/tasks", body),
     saveTask: (id: string, body: T.TaskInput & { revision: number }) => req<T.Task>("PATCH", `/tasks/${id}`, body),
     preview: (id: string) => req<T.TaskPreview>("GET", `/tasks/${id}/preview`),
-    start: (id: string, revision: number, preview_hash: string, allow_cloud: boolean) =>
-      req<T.Task>("POST", `/tasks/${id}/start`, { revision, preview_hash, approved: true, allow_cloud }),
+    start: (id: string, revision: number, preview_hash: string, allow_cloud: boolean, max_prompt_tokens_estimate?: number) =>
+      req<T.Task>("POST", `/tasks/${id}/start`, { revision, preview_hash, approved: true, allow_cloud, max_prompt_tokens_estimate }),
     cancel: (id: string) => req<T.Task>("POST", `/tasks/${id}/cancel`),
+  };
+  const team = {
+    state: () => req<T.TeamState>("GET", "/team/state"),
+    setup: () => req<T.TeamState>("POST", "/team/setup"),
+    refreshModels: () => req<T.TeamState>("POST", "/team/models/refresh"),
+    setModel: (role: T.TeamRole, model: string) => req<T.TeamState>("PUT", "/team/role-model", { role, model }),
+    setAuto: (auto: boolean) => req<T.TeamState>("PUT", "/team/options", { auto }),
+    hint: (role: T.TeamRole, text: string, model?: string) => req<{ hints: string[] }>("POST", "/team/hint", { role, text, model }),
+    refine: (role: T.TeamRole, text: string) => req<T.PromptRefinement>("POST", "/team/refine", { role, text }),
+    send: (role: T.TeamRole, text: string, original?: string, model?: string) =>
+      req<T.TeamMessage>("POST", "/team/send", { role, text, original, model }),
+    newSession: () => req<T.TeamState>("POST", "/team/new-session"),
   };
   async function* streamRun(id: string, after: number, signal: AbortSignal): AsyncGenerator<T.RunChunk> {
     const r = await send(url(`/agents/runs/${id}/stream?after=${after}`), { headers, signal });
@@ -169,5 +182,5 @@ const agents = {
     }
   }
   const call: ApiFn = (path, method = "GET", body) => req(method, path, body);
-  return { api, agents, workspace, call, url, streamRun };
+  return { api, agents, workspace, team, call, url, streamRun };
 }

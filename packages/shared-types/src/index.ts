@@ -37,6 +37,9 @@ export type SettingsView = { groups: { title: string; settings: SettingRow[] }[]
 export type LogLine = { ts: string | null; level: string | null; msg: string; logger: string | null; extra: Record<string, any> };
 
 export type AgentModel = { id: string; name: string; location: "local" | "cloud"; custom: boolean };
+export type PromptRefinement = { model: string; provider: string; location: "local";
+  suggestions: { kind: "grammar" | "clear" | "structured"; text: string }[];
+  usage: { prompt_tokens: number; completion_tokens: number; duration_ms: number }; notice: string };
 export type AgentRun = {
   id: string; session_id: string | null; parent_run_id: string | null; title: string; prompt: string; model: string;
   model_location: string; autonomy: string; cwd: string; status: string; state: string; result_text: string | null;
@@ -66,3 +69,11 @@ export type Task = TaskInput & { id: string; status: string; run_id: string | nu
   run?: AgentRun; attempts?: { id: number; run_id: string; snapshot: TaskPreview; created_at: string }[]; attempt_count?: number };
 export type Checkpoint = { id: string; approval_id: string; status: string; files: { path: string; changed: boolean }[] };
 export type RunChunk = { events: AgentEvent[]; next: number; partial: string; active: boolean; run?: AgentRun };
+
+export type TeamRole = "lead" | "developer" | "tester" | "researcher";
+export type TeamMessage = { id: string; role: TeamRole; text: string; original: string | null; model: string; auto: boolean;
+  status: "running" | "done" | "error"; reply: string; error: string | null; tools: string[]; hints: string[];
+  started_at: string; duration_ms: number | null };
+export type TeamState = { opencode_found: boolean; agents_ready: boolean; workspace: string; session_id: string | null;
+  auto: boolean; busy: boolean; roles: { id: TeamRole; description: string; model: string; free: boolean }[];
+  models: { id: string; free: boolean }[]; messages: TeamMessage[] };
